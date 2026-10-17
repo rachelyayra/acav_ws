@@ -1,0 +1,12 @@
+build/
+install/
+log/
+data/*
+!data/README.md
+results/*
+.env
+src/external/
+__pycache__/
+*.pyc
+*.mcap
+*.db3

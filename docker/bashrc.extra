@@ -1,0 +1,3 @@
+source /opt/ros/${ROS_DISTRO}/setup.bash
+[ -f /acav_ws/install/setup.bash ] && source /acav_ws/install/setup.bash
+export PS1="\u@\h:\W\$ "

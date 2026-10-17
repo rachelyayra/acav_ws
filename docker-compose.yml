@@ -1,0 +1,22 @@
+services:
+  acav_ws:
+    image: acav_ws:jazzy
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    container_name: acav
+    hostname: acav_ws
+    network_mode: host
+    ipc: host
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+    volumes:
+      - .:/acav_ws
+      - /tmp/.X11-unix:/tmp/.X11-unix
