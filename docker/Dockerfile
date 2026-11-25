@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-${ROS_DISTRO}-rviz2 \
         ros-${ROS_DISTRO}-rqt \
         ros-${ROS_DISTRO}-rqt-graph \
+        ros-${ROS_DISTRO}-foxglove-bridge\
     && rm -rf /var/lib/apt/lists/*
 
 # evo in its own venv (keeps ROS's system Python untouched)

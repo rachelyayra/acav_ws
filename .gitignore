@@ -4,9 +4,11 @@ log/
 data/*
 !data/README.md
 results/*
+rosbags/*
 .env
 src/external/
 __pycache__/
 *.pyc
 *.mcap
 *.db3
+scans/
