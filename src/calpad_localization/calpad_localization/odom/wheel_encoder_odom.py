@@ -180,7 +180,8 @@ class OdomTFBroadcaster(Node):
         odom.pose.pose.orientation.w = qw
 
         # Preserve measured linear velocity
-        odom.twist = msg.twist
+        odom.twist.twist.linear.x = vx
+        odom.twist.twist.angular.z = wz
 
         # Preserve incoming covariance as an initial approximation
         odom.pose.covariance = msg.pose.covariance

@@ -13,15 +13,15 @@ def generate_launch_description():
     )
 
     static_map_odom = Node(
-    package='tf2_ros',
-    executable='static_transform_publisher',
-    arguments=[
-        '0', '0', '0',
-        '0', '0', '0',
-        'map', 'odom'
-    ],
-    output='screen'
-)
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        arguments=[
+            '--x', '-64.645', '--y', '-24.471', '--z', '0.0013',
+            '--roll', '0', '--pitch', '0', '--yaw', '-0.0028',
+            '--frame-id', 'map', '--child-frame-id', 'odom',
+        ],
+        output='screen'
+    )
 
     odom_node = Node(
         package='calpad_localization',
@@ -34,6 +34,20 @@ def generate_launch_description():
         package='calpad_localization',
         executable='lidar_odom',
         name='lidar_odom',
+        output='screen'
+    )
+
+    lidar_feat_node = Node(
+        package='calpad_localization',
+        executable='lidar_feat_odom',
+        name='lidar_feat_odom',
+        output='screen'
+    )
+
+    ekf_loose_node = Node(
+        package='calpad_localization',
+        executable='ekf_loose_backend',
+        name='ekf_loose_backend',
         output='screen'
     )
     foxglove_bridge = Node(
@@ -53,4 +67,6 @@ def generate_launch_description():
         static_map_odom,
         foxglove_bridge,
         lidar_node,
+        ekf_loose_node,
+        lidar_feat_node
     ])

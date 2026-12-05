@@ -32,6 +32,8 @@ entry_points={
                 'gt_viz = calpad_localization.viz.gt_path_viz:main',
                 'wheel_odom = calpad_localization.odom.wheel_encoder_odom:main',
                 'scan_saver = calpad_localization.utils.scan_saver:main',
+                'ekf_loose_backend = calpad_localization.backend.ekf_localization:main',
+                'lidar_feat_odom = calpad_localization.odom.lidar_feature_odom:main'
         ],
 },
 )
