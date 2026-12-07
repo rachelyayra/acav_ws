@@ -145,64 +145,50 @@ class EKF:
     # ABSOLUTE POSE UPDATE
     # --------------------------------------------------
 
-    def update(self, z_k, R_lidar):
+    def update(self, z_k, R, H=None):
 
-        """
-        z_k = [absolute_px, absolute_py, absolute_yaw]
+        if H is None:
+            H = self.H
 
-        R_lidar = covariance of absolute LiDAR pose
-        """
+        z_pred = H @ self.x
 
-        # Predicted measurement
-        z_pred = self.h(self.x)
-
-        # Innovation
         innovation = z_k - z_pred
 
         # Wrap yaw innovation
-        innovation[2] = np.arctan2(
-            np.sin(innovation[2]),
-            np.cos(innovation[2])
-        )
+        if H.shape[0] == 3:
+            innovation[2] = np.arctan2(
+                np.sin(innovation[2]),
+                np.cos(innovation[2])
+            )
 
-        # Innovation covariance
-        S = self.H @ self.P @ self.H.T + R_lidar
-
+        S = H @ self.P @ H.T + R
         S = 0.5 * (S + S.T)
 
-        # Kalman gain
         K = np.linalg.solve(
             S,
-            self.H @ self.P
+            H @ self.P
         ).T
 
-        # State correction
         self.x = self.x + K @ innovation
 
-        # Wrap yaw
         self.x[2] = np.arctan2(
             np.sin(self.x[2]),
             np.cos(self.x[2])
         )
 
-        # Joseph covariance update
         I = np.eye(self.n)
-
-        M = I - K @ self.H
+        M = I - K @ H
 
         P_new = (
             M @ self.P @ M.T
-            + K @ R_lidar @ K.T
+            + K @ R @ K.T
         )
 
         self.P = 0.5 * (P_new + P_new.T)
 
         self.K = K
 
-
-
         return self.x.copy(), self.P.copy()
-
     # --------------------------------------------------
     # PREDICTION + UPDATE
     # --------------------------------------------------

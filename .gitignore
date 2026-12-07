@@ -12,3 +12,4 @@ __pycache__/
 *.mcap
 *.db3
 scans/
+images/

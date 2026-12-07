@@ -1,13 +1,13 @@
-
 import rclpy
 from rclpy.node import Node
-
+from sensor_msgs.msg import PointCloud2
+from sensor_msgs_py import point_cloud2
 from nav_msgs.msg import Odometry
 from scipy.spatial.transform import Rotation
 
 import numpy as np
 
-from .ekf_algorithm import EKF
+from .ekf_tight_algorithm import EKF, voxel_downsample
 
 
 class EKFTightFusionNode(Node):
@@ -16,10 +16,11 @@ class EKFTightFusionNode(Node):
         super().__init__('ekf_tight_node')
 
         # Subscribers
+        # CHANGED: the LiDAR topic is a PointCloud2, not Odometry
         self.lidar_sub = self.create_subscription(
-            Odometry,
-            '/lidar/odom',
-            self.odom_cb,
+            PointCloud2,
+            '/sensors/lidar',
+            self.lidar_cb,
             50
         )
 
@@ -33,20 +34,31 @@ class EKFTightFusionNode(Node):
         # Publisher
         self.ekf_pub = self.create_publisher(
             Odometry,
-            '/ekf/odom',
+            '/ekf_tight/odom',
             50
         )
 
-        # EKF
-        self.ekf = EKF()
+        # EKF (it keeps the previous scan and the cloned pose internally)
+        self.ekf = EKF(plane_ratio=0.15, max_nn_dist=1.0, k=5, min_points=15)
 
-        # LiDAR absolute pose covariance (placeholder)
-        sig_xy, sig_yaw = 0.05, np.deg2rad(2)      
-        self.R_icp = np.diag([sig_xy**2, sig_xy**2, sig_yaw**2])
+        # CHANGED: self.prev_scan and R_icp are gone. The EKF owns the
+        # reference scan, and there is no pose covariance to pass in.
 
         # Encoder/IMU input covariance (placeholder)
-        sig_v, sig_omega = 0.001, 0.0005           
+        sig_v, sig_omega = 0.01, 0.05           
         self.R_input = np.diag([sig_v**2, sig_omega**2])
+
+        # CHANGED: 3D point settings (the points stay 3D)
+        self.min_range = 0.5     # drop points closer than this [m]
+        self.max_range = 20.0    # drop far points [m]
+        self.voxel = 0.1         # 3D downsampling cell [m]
+
+        # CHANGED: LiDAR -> base_link extrinsics (full 3D).
+        # base_link is the planar frame the EKF pose lives in.
+        lidar_xyz = np.array([0.0, 0.0, 2.0])
+        lidar_rpy = np.array([0.0, 0.0, 0.0])   # roll, pitch, yaw [rad]
+        self.R_ext = Rotation.from_euler('xyz', lidar_rpy).as_matrix()
+        self.t_ext = lidar_xyz
 
         # Latest measurements
         self.lidar_queue = []
@@ -56,12 +68,36 @@ class EKFTightFusionNode(Node):
         # Encoder/IMU measurements
         self.v_enc = None
         self.omega_imu = None
+        self.enc_stamp = None    # CHANGED: initialised
 
         # Previous encoder timestamp
         self.prev_enc_stamp = None
 
         # Synchronization tolerance (seconds)
         self.sync_tolerance = 0.110
+
+    # CHANGED: returns (N,3) float64 points in base_link, filtered + downsampled
+    def to_points(self, msg):
+
+        cloud = point_cloud2.read_points(
+            msg, field_names=('x', 'y', 'z'), skip_nans=True)
+
+        pts = np.column_stack((
+            np.asarray(cloud['x'], dtype=np.float64),
+            np.asarray(cloud['y'], dtype=np.float64),
+            np.asarray(cloud['z'], dtype=np.float64)
+        ))
+
+        # Range filter (in the LiDAR frame)
+        rng = np.linalg.norm(pts, axis=1)
+        pts = pts[(rng > self.min_range) & (rng < self.max_range)]
+
+        # LiDAR frame -> base_link
+        pts = pts @ self.R_ext.T + self.t_ext
+        pts = pts[pts[:, 2] > 0.3]
+
+        # One point per voxel
+        return voxel_downsample(pts, self.voxel)
 
     # --------------------------------------------------
     # ENCODER / IMU CALLBACK
@@ -82,15 +118,18 @@ class EKFTightFusionNode(Node):
     # LIDAR CALLBACK
     # --------------------------------------------------
 
-    def odom_cb(self, msg):
+    # CHANGED: renamed from odom_cb; converts the cloud here, not in fusion
+    def lidar_cb(self, msg):
 
         t_lidar = (
             msg.header.stamp.sec
             + msg.header.stamp.nanosec * 1e-9
         )
 
-        # Store incoming absolute LiDAR pose with timestamp
-        self.lidar_queue.append((t_lidar, msg))
+        pts = self.to_points(msg)
+
+        # Store incoming scan (3D points) with timestamp
+        self.lidar_queue.append((t_lidar, pts))
 
         # Keep queue ordered by timestamp
         self.lidar_queue.sort(key=lambda item: item[0])
@@ -104,6 +143,11 @@ class EKFTightFusionNode(Node):
     # --------------------------------------------------
 
     def fusion(self):
+
+        # CHANGED: removed "if not(self.prev_scan): return". It blocked the
+        # prediction until a scan had been stored, but the scan was only
+        # stored after a prediction, so nothing ever ran. The EKF now handles
+        # the first scan itself.
 
         if self.enc_odom is None or self.prev_enc_stamp is None:
             self.prev_enc_stamp = self.enc_stamp
@@ -152,11 +196,14 @@ class EKFTightFusionNode(Node):
 
         lidar_updated = False
 
+        self.get_logger().debug(f"Before while loop")
+
         while self.lidar_queue:
+            
 
-            t_lidar, lidar_msg = self.lidar_queue[0]
+            t_lidar, curr_scan = self.lidar_queue[0]
 
-            self.get_logger().info(f"times_lidar {t_lidar} and times curr {t_cur}")
+            self.get_logger().debug(f"times_lidar {t_lidar} and times curr {t_cur}")
             time_difference = t_lidar - t_cur
 
             # LiDAR measurement is too old
@@ -178,38 +225,27 @@ class EKFTightFusionNode(Node):
             # Measurement is within synchronization tolerance
             self.lidar_queue.pop(0)
 
-            p = lidar_msg.pose.pose.position
-            q = lidar_msg.pose.pose.orientation
+            # CHANGED: the cloud was already converted in lidar_cb, and the
+            # EKF keeps the previous scan itself, so only the current scan
+            # is passed in.
+            x, P = self.ekf.lidar_update(curr_scan)
 
-            yaw = Rotation.from_quat([
-                q.x,
-                q.y,
-                q.z,
-                q.w
-            ]).as_euler('xyz')[2]
-
-            # Absolute LiDAR pose measurement
-            z_k = np.array([
-                p.x,
-                p.y,
-                yaw
-            ])
-
-            # EKF correction
-            x, P = self.ekf.update(
-                z_k,
-                self.R_icp
-            )
-
-            
-
-            lidar_updated = True
+            lidar_updated = self.ekf.updated
+            d = self.ekf.diag
+            if d.get('reason') == 'updated':
+                self.get_logger().info(
+                    f"upd pts={d['points']} planes={d['planes']} inf={d['informative']} "
+                    f"rms {d['rms_before']*1000:.1f}->{d['rms_after']*1000:.1f} mm "
+                    f"corr {d['corr_pos']*1000:.1f} mm {d['corr_yaw']:.4f} rad"
+                )
+            else:
+                self.get_logger().warning(f"skip: {d}")
             break
 
         # --------------------------------------------------
         # PUBLISH
         # --------------------------------------------------
-        self.get_logger().info(f"This is the gain {self.ekf.K}")
+        # self.get_logger().info(f"This is the gain {self.ekf.K}")
 
         # If LiDAR was not synchronized, x and P are the
         # prediction-only estimate.
@@ -223,9 +259,9 @@ class EKFTightFusionNode(Node):
 
         if not lidar_updated:
             self.get_logger().debug(
-                'Prediction-only update: LiDAR unavailable or unsynchronized'
+                'Prediction-only update: LiDAR unavailable, unsynchronized or skipped'
             )
-        self.get_logger().info(f'This is the predicted yaw {x[2]}')
+        # self.get_logger().info(f'This is the predicted yaw {x[2]}')
 
     # --------------------------------------------------
     # CREATE FUSED ODOMETRY

@@ -21,6 +21,12 @@ class EKFLooseFusionNode(Node):
             self.odom_cb,
             50
         )
+        self.visual_sub = self.create_subscription(
+            Odometry,
+            '/camera/odom',
+            self.camera_cb,
+            50
+        )
 
         self.lidar_feat_sub = self.create_subscription(
             Odometry,
@@ -59,6 +65,16 @@ class EKFLooseFusionNode(Node):
         sig_xy, sig_yaw = 0.05, np.deg2rad(2)      
         self.R_icp = np.diag([sig_xy**2, sig_xy**2, sig_yaw**2])
 
+        # Vision absolute pose covariance
+        sig_visual_xy = 0.20
+        sig_visual_yaw = np.deg2rad(5)
+
+        self.R_visual = np.diag([
+            sig_visual_xy**2,
+            sig_visual_xy**2,
+            sig_visual_yaw**2
+            ])
+
         # Encoder/IMU input covariance (placeholder)
         sig_v, sig_omega = 0.001, 0.0005           
         self.R_input = np.diag([sig_v**2, sig_omega**2])
@@ -67,6 +83,8 @@ class EKFLooseFusionNode(Node):
         self.lidar_queue = []
 
         self.lidar_feat_queue = []
+
+        self.visual_queue = []
 
         self.enc_odom = None
 
@@ -118,6 +136,25 @@ class EKFLooseFusionNode(Node):
 
         self.fusion(dt, t_cur)
         self.fusion_feat(dt, t_cur)
+
+    def camera_cb(self, msg):
+
+        t_visual = (
+            msg.header.stamp.sec
+            + msg.header.stamp.nanosec * 1e-9
+        )
+
+        self.visual_queue.append((t_visual, msg))
+        # self.visual_feat_queue.append((t_visual, msg))
+
+        self.visual_queue.sort(key=lambda item: item[0])
+        # self.visual_feat_queue.sort(key=lambda item: item[0])
+
+        if len(self.visual_queue) > 50:
+            self.visual_queue.pop(0)
+
+        # if len(self.visual_feat_queue) > 50:
+        #     self.visual_feat_queue.pop(0)
 
     # --------------------------------------------------
     # LIDAR CALLBACK
@@ -242,7 +279,55 @@ class EKFLooseFusionNode(Node):
 
             lidar_updated = True
             break
+        visual_updated = False
 
+        while self.visual_queue:
+
+            t_visual, visual_msg = self.visual_queue[0]
+
+            time_difference = t_visual - t_cur
+
+            # Visual measurement is too old
+            if time_difference < -self.sync_tolerance:
+
+                self.visual_queue.pop(0)
+
+                self.get_logger().warning(
+                    'Discarding unsynchronized visual measurement'
+                )
+
+                continue
+
+            # Visual measurement is from the future
+            if time_difference > self.sync_tolerance:
+                break
+
+            self.visual_queue.pop(0)
+
+            p = visual_msg.pose.pose.position
+            q = visual_msg.pose.pose.orientation
+
+            yaw = Rotation.from_quat([
+                q.x,
+                q.y,
+                q.z,
+                q.w
+            ]).as_euler('xyz')[2]
+
+            z_visual = np.array([
+                p.x,
+                p.y,
+                yaw
+            ])
+
+            # Visual EKF correction
+            x, P = self.ekf.update(
+                z_visual,
+                self.R_visual
+            )
+
+            visual_updated = True
+            break
         # --------------------------------------------------
         # PUBLISH
         # --------------------------------------------------

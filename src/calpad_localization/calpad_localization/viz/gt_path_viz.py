@@ -16,8 +16,10 @@ class GT_VIZ_Node(Node):
         self.od_path_pub = self.create_publisher(Path, 'odom_path', 10)
         self.lidar_path_pub = self.create_publisher(Path, 'lidar_path', 10)
         self.ekf_loose_path_pub = self.create_publisher(Path, 'ekf_loose_path', 10)
+        self.ekf_tight_path_pub = self.create_publisher(Path, 'ekf_tight_path', 10)
         self.ekf_feat_path_pub = self.create_publisher(Path, 'ekf_feat_path', 10)
         self.lidar_feat_path_pub = self.create_publisher(Path, 'lidar_feat_path', 10)
+        self.vis_path_pub = self.create_publisher(Path, 'vis_path', 10)
 
         self.path = Path()
         self.path.header.frame_id = 'map'
@@ -31,11 +33,17 @@ class GT_VIZ_Node(Node):
         self.ekf_loose_path = Path()
         self.ekf_loose_path.header.frame_id = 'odom'
 
+        self.ekf_tight_path = Path()
+        self.ekf_tight_path.header.frame_id = 'odom'
+
         self.ekf_feat_path = Path()
         self.ekf_feat_path.header.frame_id = 'odom'
 
         self.lidar_feat_path = Path()
         self.lidar_feat_path.header.frame_id = 'odom'
+
+        self.vis_path = Path()
+        self.vis_path.header.frame_id = 'odom'
 
         self.gt_sub = self.create_subscription(
             Odometry,
@@ -72,10 +80,24 @@ class GT_VIZ_Node(Node):
             10
         )
 
+        self.ekf_tight_sub = self.create_subscription(
+            Odometry,
+            '/ekf_tight/odom',
+            self.ekf_tight_path_gen,
+            10
+        )
+
         self.ekf_feat_sub = self.create_subscription(
             Odometry,
             '/ekf_feat/odom',
             self.ekf_feat_path_gen,
+            10
+        )
+
+        self.vis_sub = self.create_subscription(
+            Odometry,
+            '/camera/odom',
+            self.vis_path_gen,
             10
         )
     def gt_path_gen(self, msg):
@@ -126,6 +148,19 @@ class GT_VIZ_Node(Node):
         self.lidar_feat_path.poses.append(pose)
         self.lidar_feat_path_pub.publish(self.lidar_feat_path)
 
+    def vis_path_gen(self, msg):
+
+        self.vis_path.header.stamp = msg.header.stamp
+
+        pose = PoseStamped()
+        pose.header.stamp = msg.header.stamp
+        pose.header.frame_id = 'odom'
+        pose.pose = msg.pose.pose
+
+        self.vis_path.poses.append(pose)
+        self.vis_path_pub.publish(self.vis_path)
+
+
     def ekf_loose_path_gen(self, msg):
 
         self.ekf_loose_path.header.stamp = msg.header.stamp
@@ -138,6 +173,18 @@ class GT_VIZ_Node(Node):
         self.ekf_loose_path.poses.append(pose)
         self.ekf_loose_path_pub.publish(self.ekf_loose_path)
 
+    def ekf_tight_path_gen(self, msg):
+
+        self.ekf_tight_path.header.stamp = msg.header.stamp
+
+        pose = PoseStamped()
+        pose.header.stamp = msg.header.stamp
+        pose.header.frame_id = 'odom'
+        pose.pose = msg.pose.pose
+
+        self.ekf_tight_path.poses.append(pose)
+        self.ekf_tight_path_pub.publish(self.ekf_tight_path)
+        
     def ekf_feat_path_gen(self, msg):
 
         self.ekf_feat_path.header.stamp = msg.header.stamp

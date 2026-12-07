@@ -36,7 +36,12 @@ def generate_launch_description():
         name='lidar_odom',
         output='screen'
     )
-
+    lidar_node = Node(
+        package='calpad_localization',
+        executable='visual_odom',
+        name='visual_odom',
+        output='screen'
+    )
     lidar_feat_node = Node(
         package='calpad_localization',
         executable='lidar_feat_odom',
@@ -48,6 +53,13 @@ def generate_launch_description():
         package='calpad_localization',
         executable='ekf_loose_backend',
         name='ekf_loose_backend',
+        output='screen'
+    )
+
+    ekf_tight_node = Node(
+        package='calpad_localization',
+        executable='ekf_tight_backend',
+        name='ekf_tight_backend',
         output='screen'
     )
     foxglove_bridge = Node(
@@ -68,5 +80,6 @@ def generate_launch_description():
         foxglove_bridge,
         lidar_node,
         ekf_loose_node,
-        lidar_feat_node
+        # lidar_feat_node,
+        # ekf_tight_node
     ])
