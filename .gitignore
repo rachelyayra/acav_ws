@@ -13,3 +13,4 @@ __pycache__/
 *.db3
 scans/
 images/
+maps/

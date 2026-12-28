@@ -80,6 +80,6 @@ def generate_launch_description():
         foxglove_bridge,
         lidar_node,
         ekf_loose_node,
-        # lidar_feat_node,
-        # ekf_tight_node
+        lidar_feat_node,
+        ekf_tight_node
     ])
