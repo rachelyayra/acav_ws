@@ -32,33 +32,37 @@ def generate_launch_description():
     odom_node = Node(
         package='calpad_localization',
         executable='wheel_odom',
-        name='wheel_odom',
+        name='wheel_odom_node',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
 
     lidar_node = Node(
         package='calpad_localization',
         executable='lidar_odom',
-        name='lidar_odom',
+        name='lidar_odom_node',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
-    lidar_node = Node(
+    visual_node = Node(
         package='calpad_localization',
         executable='visual_odom',
-        name='visual_odom',
+        name='visual_odom_node',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
     lidar_feat_node = Node(
         package='calpad_localization',
         executable='lidar_feat_odom',
-        name='lidar_feat_odom',
+        name='lidar_feat_node',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
 
     ekf_loose_node = Node(
         package='calpad_localization',
         executable='ekf_loose_backend',
-        name='ekf_loose_backend',
+        name='ekf_loose_node',
         parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
@@ -66,7 +70,8 @@ def generate_launch_description():
     ekf_tight_node = Node(
         package='calpad_localization',
         executable='ekf_tight_backend',
-        name='ekf_tight_backend',
+        name='ekf_tight_node',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
     foxglove_bridge = Node(

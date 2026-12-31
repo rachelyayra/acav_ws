@@ -17,7 +17,17 @@ class VisualOdomNode(Node):
 
     def __init__(self):
         super().__init__('visual_odom_node')
-        self.odom_pub = self.create_publisher(Odometry, 'camera/odom', 10)
+
+        self.image_topic = self.declare_parameter(
+            'image_topic', '/sensors/camera_front/image_raw').value
+        self.camera_odom_topic = self.declare_parameter(
+            'camera_odom_topic', '/camera/odom').value
+        camera_k = self.declare_parameter(
+            'camera_k', [320.0, 0.0, 320.0,
+                         0.0, 320.0, 180.0,
+                         0.0, 0.0, 1.0]).value
+        self.K = np.array(camera_k, dtype=np.float64).reshape(3, 3)
+        self.odom_pub = self.create_publisher(Odometry, self.camera_odom_topic, 10)
         self.prev_scan = None
 
         self.sift = cv2.SIFT_create()
@@ -36,7 +46,7 @@ class VisualOdomNode(Node):
         self.T_cam_base = None                          # FIX: its inverse
 
         self.camera_sub = self.create_subscription(
-            Image, '/sensors/camera_front/image_raw', self.camera_callback,
+            Image, self.image_topic, self.camera_callback,
             qos_profile_sensor_data)                    # FIX: was 10
 
 

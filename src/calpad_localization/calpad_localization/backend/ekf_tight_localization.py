@@ -16,17 +16,45 @@ class EKFTightFusionNode(Node):
         super().__init__('ekf_tight_node')
 
         # Subscribers
-        # CHANGED: the LiDAR topic is a PointCloud2, not Odometry
+        self.declare_parameter('lidar_sensor_topic', '/sensors/lidar')
+        self.declare_parameter('camera_odom_topic', '/camera/odom')
+        self.declare_parameter('wheel_odom_topic', '/wheel_encoder/odom')
+
+
+        # Publisher
+        self.declare_parameter('ekf_topic', '/ekf_tight/odom')
+
+        self.declare_parameter('sig_v', 0.001)
+        self.declare_parameter('sig_omega', 0.0005)
+
+        self.declare_parameter('sync_tolerance', 0.110)
+
+
+
+
+        # Subscribers
+        self.lidar_sensor_topic = self.get_parameter('lidar_sensor_topic').value
+        self.camera_odom_topic = self.get_parameter('camera_odom_topic').value
+        self.wheel_odom_topic = self.get_parameter('wheel_odom_topic').value
+
+        self.ekf_topic = self.get_parameter('ekf_topic').value
+
+        self.sig_v = self.get_parameter('sig_v').value
+        self.sig_omega = self.get_parameter('sig_omega').value
+
+        self.sync_tolerance = self.get_parameter('sync_tolerance').value
+
+
         self.lidar_sub = self.create_subscription(
             PointCloud2,
-            '/sensors/lidar',
+            self.lidar_sensor_topic,
             self.lidar_cb,
             50
         )
 
         self.enc_sub = self.create_subscription(
             Odometry,
-            '/wheel_encoder/odom',
+            self.wheel_odom_topic
             self.enc_cb,
             50
         )
@@ -34,19 +62,15 @@ class EKFTightFusionNode(Node):
         # Publisher
         self.ekf_pub = self.create_publisher(
             Odometry,
-            '/ekf_tight/odom',
+            self.ekf_topic,
             50
         )
 
         # EKF (it keeps the previous scan and the cloned pose internally)
         self.ekf = EKF(plane_ratio=0.15, max_nn_dist=1.0, k=5, min_points=15)
 
-        # CHANGED: self.prev_scan and R_icp are gone. The EKF owns the
-        # reference scan, and there is no pose covariance to pass in.
-
         # Encoder/IMU input covariance (placeholder)
-        sig_v, sig_omega = 0.01, 0.05           
-        self.R_input = np.diag([sig_v**2, sig_omega**2])
+        self.R_input = np.diag([self.sig_v**2, self.sig_omega**2])
 
         # CHANGED: 3D point settings (the points stay 3D)
         self.min_range = 0.5     # drop points closer than this [m]
@@ -73,8 +97,7 @@ class EKFTightFusionNode(Node):
         # Previous encoder timestamp
         self.prev_enc_stamp = None
 
-        # Synchronization tolerance (seconds)
-        self.sync_tolerance = 0.110
+
 
     # CHANGED: returns (N,3) float64 points in base_link, filtered + downsampled
     def to_points(self, msg):

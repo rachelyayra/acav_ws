@@ -20,3 +20,61 @@ ekf_loose_node:
 
     # sync tolerance (s)
     sync_tolerance: 0.110
+
+
+ekf_tight_node:
+  ros__parameters:
+    # subscriber topics
+    lidar_sensors_topic: '/sensors/lidar'
+    camera_odom_topic: "/camera/odom"
+    wheel_odom_topic: "/wheel_encoder/odom"
+
+    # publisher topics
+    ekf_topic: '/ekf_tight/odom'
+
+
+    # noise std dev (m, rad)
+    lidar_sig_xy: 0.05
+    lidar_sig_yaw: 2
+    visual_sig_xy: 0.05
+    visual_sig_yaw: 2
+    sig_v: 0.001
+    sig_omega: 0.0005
+
+    # sync tolerance (s)
+    sync_tolerance: 0.110
+
+
+
+lidar_odom_node:
+  ros__parameters:
+    # subscriber topics
+    lidar_topic: "/sensors/lidar"
+    gt_odom_topic: "/ground_truth/odom"
+    wheel_odom_topic: "/wheel_encoder/odom"
+
+    # publisher topic
+    lidar_odom_topic: "/lidar/odom"
+
+
+wheel_odom_node:
+  ros__parameters:
+    wheel_raw_topic: "/sensors/wheel_odom"
+    imu_topic: "/sensors/imu"
+    wheel_odom_topic: "/wheel_encoder/odom"
+
+visual_odom_node:
+  ros__parameters:
+    image_topic: "/sensors/camera_front/image_raw"
+    camera_odom_topic: "/camera/odom"
+    camera_k: [320.0, 0.0, 320.0,
+               0.0, 320.0, 180.0,
+               0.0, 0.0, 1.0]
+
+
+lidar_feat_node:
+  ros__parameters:
+    lidar_topic: "/sensors/lidar"
+    gt_odom_topic: "/ground_truth/odom"
+    wheel_odom_topic: "/wheel_encoder/odom"
+    lidar_feat_odom_topic: "/lidar_feat/odom"

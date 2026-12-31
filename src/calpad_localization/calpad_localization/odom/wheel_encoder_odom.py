@@ -16,6 +16,10 @@ class OdomTFBroadcaster(Node):
     def __init__(self):
         super().__init__('odom_tf_broadcaster')
 
+        self.wheel_raw_topic = self.declare_parameter('wheel_raw_topic', '/sensors/wheel_odom').value
+        self.imu_topic = self.declare_parameter('imu_topic', '/sensors/imu').value
+        self.wheel_odom_topic = self.declare_parameter('wheel_odom_topic', '/wheel_encoder/odom').value
+
         # --------------------------------
         # Estimated robot pose
         # --------------------------------
@@ -45,14 +49,14 @@ class OdomTFBroadcaster(Node):
 
         self.odom_sub = self.create_subscription(
             Odometry,
-            '/sensors/wheel_odom',
+            self.wheel_raw_topic,
             self.odom_callback,
             10
         )
 
         self.imu_sub = self.create_subscription(
             Imu,
-            '/sensors/imu',
+            self.imu_topic,
             self.imu_callback,
             10
         )
@@ -63,7 +67,7 @@ class OdomTFBroadcaster(Node):
 
         self.odom_pub = self.create_publisher(
             Odometry,
-            '/wheel_encoder/odom',
+            self.wheel_odom_topic,
             10
         )
 

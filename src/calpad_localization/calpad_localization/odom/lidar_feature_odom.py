@@ -17,7 +17,13 @@ class LidarFeatureNode(Node):
     def __init__(self):
         super().__init__('lidar_feature_node')
 
-        self.odom_pub = self.create_publisher(Odometry, 'lidar_feat/odom', 10)
+        self.lidar_topic = self.declare_parameter('lidar_topic', '/sensors/lidar').value
+        self.gt_odom_topic = self.declare_parameter('gt_odom_topic', '/ground_truth/odom').value
+        self.wheel_odom_topic = self.declare_parameter('wheel_odom_topic', '/wheel_encoder/odom').value
+        self.lidar_feat_odom_topic = self.declare_parameter(
+            'lidar_feat_odom_topic', '/lidar_feat/odom').value
+
+        self.odom_pub = self.create_publisher(Odometry, self.lidar_feat_odom_topic, 10)
 
         self.scan_buf = []          # last 3 scans: (stamp, msg)
         self.odom_hist = []         # ground-truth poses (time, 4x4), diagnostics only
@@ -27,11 +33,11 @@ class LidarFeatureNode(Node):
         self.T_global = np.eye(4)
 
         self.lidar_sub = self.create_subscription(
-            PointCloud2, '/sensors/lidar', self.lidar_callback, 10)
+            PointCloud2, self.lidar_topic, self.lidar_callback, 10)
         self.gt_sub = self.create_subscription(
-            Odometry, '/ground_truth/odom', self.odom_cb, 50)
+            Odometry, self.gt_odom_topic, self.odom_cb, 50)
         self.enc_sub = self.create_subscription(
-            Odometry, '/wheel_encoder/odom', self.enc_cb, 50)
+            Odometry, self.wheel_odom_topic, self.enc_cb, 50)
 
     # ---------- helpers ----------
     @staticmethod
