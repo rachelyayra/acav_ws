@@ -14,30 +14,76 @@ class EKFLooseFusionNode(Node):
     def __init__(self):
         super().__init__('ekf_loose_node')
 
+        # Declare Parameters
+        # subscriber topic
+        self.declare_parameter('lidar_odom_topic', '/lidar/odom')
+        self.declare_parameter('camera_odom_topic', '/camera/odom')
+        self.declare_parameter('lidar_feat_odom_topic', '/lidar_feat/odom')
+        self.declare_parameter('wheel_odom_topic', '/wheel_encoder/odom')
+
+        # publisher topic
+        self.declare_parameter('ekf_topic', '/ekf/odom')
+        self.declare_parameter('ekf_feat_topic', '/ekf_feat/odom')
+
+        #
+        self.declare_parameter('lidar_sig_xy', 0.05)
+        self.declare_parameter('lidar_sig_yaw', 2)
+
+        self.declare_parameter('visual_sig_xy', 0.05)
+        self.declare_parameter('visual_sig_yaw', np.deg2rad(2))
+
+        self.declare_parameter('sig_v', 0.001)
+        self.declare_parameter('sig_omega', 0.0005)
+
+        self.declare_parameter('sync_tolerance', 0.110)
+ 
+
+        # Get Parameters
+        self.lidar_odom_topic = self.get_parameter('lidar_odom_topic').value
+        self.camera_odom_topic = self.get_parameter('camera_odom_topic').value
+        self.lidar_feat_odom_topic = self.get_parameter('lidar_feat_odom_topic').value
+        self.wheel_odom_topic = self.get_parameter('wheel_odom_topic').value
+
+        self.ekf_topic = self.get_parameter('ekf_topic').value
+        self.ekf_feat_topic = self.get_parameter('ekf_feat_topic').value
+
+        self.lidar_sig_xy = self.get_parameter('lidar_sig_xy').value
+        self.lidar_sig_yaw = self.get_parameter('lidar_sig_yaw').value
+        self.lidar_sig_yaw = np.deg2rad(self.lidar_sig_yaw)
+
+        self.visual_sig_xy = self.get_parameter('visual_sig_xy').value
+        self.visual_sig_yaw = self.get_parameter('visual_sig_yaw').value
+        self.visual_sig_yaw = np.deg2rad(self.visual_sig_yaw)
+
+        self.sig_v = self.get_parameter('sig_v').value
+        self.sig_omega = self.get_parameter('sig_omega').value
+
+        self.sync_tolerance = self.get_parameter('sync_tolerance').value
+
         # Subscribers
         self.lidar_sub = self.create_subscription(
             Odometry,
-            '/lidar/odom',
+            self.lidar_odom_topic,
             self.odom_cb,
             50
         )
         self.visual_sub = self.create_subscription(
             Odometry,
-            '/camera/odom',
+            self.camera_odom_topic,
             self.camera_cb,
             50
         )
 
         self.lidar_feat_sub = self.create_subscription(
             Odometry,
-            '/lidar_feat/odom',
+            self.lidar_feat_odom_topic,
             self.odom_feat_cb,
             50
         )
 
         self.enc_sub = self.create_subscription(
             Odometry,
-            '/wheel_encoder/odom',
+            self.wheel_odom_topic,
             self.enc_cb,
             50
         )
@@ -45,39 +91,34 @@ class EKFLooseFusionNode(Node):
         # Publisher
         self.ekf_pub = self.create_publisher(
             Odometry,
-            '/ekf/odom',
+            self.ekf_topic,
             50
         )
 
         # CHANGED: separate topic so the two filters don't interleave
         self.ekf_feat_pub = self.create_publisher(
             Odometry,
-            '/ekf_feat/odom',
+            self.ekf_feat_topic,
             50
         )
 
         # EKF
         self.ekf = EKF()
-
         self.ekf_feat = EKF()
 
-        # LiDAR absolute pose covariance (placeholder)
-        sig_xy, sig_yaw = 0.05, np.deg2rad(2)      
-        self.R_icp = np.diag([sig_xy**2, sig_xy**2, sig_yaw**2])
+        # LiDAR absolute pose covariance   
+        self.R_icp = np.diag([self.lidar_sig_xy**2, self.lidar_sig_xy**2, self.lidar_sig_yaw**2])
 
         # Vision absolute pose covariance
-        sig_visual_xy = 0.20
-        sig_visual_yaw = np.deg2rad(5)
-
         self.R_visual = np.diag([
-            sig_visual_xy**2,
-            sig_visual_xy**2,
-            sig_visual_yaw**2
+            self.visual_sig_xy**2,
+            self.visual_sig_xy**2,
+            self.visual_sig_yaw**2
             ])
 
         # Encoder/IMU input covariance (placeholder)
-        sig_v, sig_omega = 0.001, 0.0005           
-        self.R_input = np.diag([sig_v**2, sig_omega**2])
+                 
+        self.R_input = np.diag([self.sig_v**2, self.sig_omega**2])
 
         # Latest measurements
         self.lidar_queue = []
@@ -97,8 +138,7 @@ class EKFLooseFusionNode(Node):
         self.prev_enc_time = None
         self.enc_stamp = None
 
-        # Synchronization tolerance (seconds)
-        self.sync_tolerance = 0.110
+
 
     # --------------------------------------------------
     # ENCODER / IMU CALLBACK

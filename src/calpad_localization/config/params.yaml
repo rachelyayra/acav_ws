@@ -1,0 +1,22 @@
+ekf_loose_node:
+  ros__parameters:
+    # subscriber topics
+    lidar_odom_topic: "/lidar/odom"
+    camera_odom_topic: "/camera/odom"
+    lidar_feat_odom_topic: "/lidar_feat/odom"
+    wheel_odom_topic: "/wheel_encoder/odom"
+
+    # publisher topics
+    ekf_topic: "/ekf/odom"
+    ekf_feat_topic: "/ekf_feat/odom"
+
+    # noise std dev (m, rad)
+    lidar_sig_xy: 0.05
+    lidar_sig_yaw: 2
+    visual_sig_xy: 0.05
+    visual_sig_yaw: 2
+    sig_v: 0.001
+    sig_omega: 0.0005
+
+    # sync tolerance (s)
+    sync_tolerance: 0.110

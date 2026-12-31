@@ -1,9 +1,15 @@
-
+import os
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
 
+
 def generate_launch_description():
+
+    params_file = os.path.join(
+        get_package_share_directory('calpad_localization'),
+        'config', 'params.yaml')
 
     gt_generator = Node(
         package='calpad_localization',
@@ -53,6 +59,7 @@ def generate_launch_description():
         package='calpad_localization',
         executable='ekf_loose_backend',
         name='ekf_loose_backend',
+        parameters=[params_file, {'use_sim_time': True}],
         output='screen'
     )
 
@@ -80,6 +87,6 @@ def generate_launch_description():
         foxglove_bridge,
         lidar_node,
         ekf_loose_node,
-        lidar_feat_node,
-        ekf_tight_node
+        # lidar_feat_node,
+        # ekf_tight_node
     ])
